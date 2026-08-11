@@ -1,296 +1,61 @@
-import React, { useState } from 'react';
-import { Project, SubTask } from '../types';
-import { 
-  Layers, 
-  Plus, 
-  CheckSquare, 
-  Square, 
-  Play, 
-  CheckCircle, 
-  Clock, 
-  HelpCircle,
-  Briefcase,
-  ChevronRight,
-  TrendingUp,
-  Cpu,
-  User
-} from 'lucide-react';
+//B"H
 
-interface ProjectsViewProps {
-  projects: Project[];
-  onToggleSubtask: (projectId: string, subtaskId: string) => void;
-  onAddProject: (name: string, description: string) => void;
+import { HugeiconsIcon } from '@hugeicons/react';
+import { Activity01Icon, FolderLibraryIcon, Target01Icon } from '@hugeicons/core-free-icons';
+import { useEffect, useMemo, useState } from 'react';
+import { createTask, saveSection, type DashboardTask } from '../api/dashboardClient';
+import { useDashboard } from '../hooks/useDashboard';
+import type { Project } from '../types';
+
+type ProjectRecord = Project & { taskId?: string; queueStatus?: string };
+
+export default function ProjectsView() {
+	const { data, refresh } = useDashboard();
+	const [projects, setProjects] = useState<ProjectRecord[]>([]);
+	const [name, setName] = useState('');
+	const [description, setDescription] = useState('');
+	const [creating, setCreating] = useState(false);
+	const tasks = data?.tasks || [];
+	const liveTasks = useMemo(() => tasks.filter((task) => !['completed', 'failed', 'cancelled'].includes(task.status)), [tasks]);
+
+	useEffect(() => {
+		const stored = data?.settings?.projects;
+		if (Array.isArray(stored)) setProjects(syncProjects(stored as ProjectRecord[], tasks));
+	}, [data, tasks]);
+	const persist = async (next: ProjectRecord[]) => {
+		await saveSection('settings', { ...(data?.settings || {}), projects: next });
+		await refresh();
+	};
+	const add = async () => {
+		if (!name.trim() || creating) return;
+		setCreating(true);
+		try {
+			const response = await createTask(name.trim(), 'agent-work', false);
+			const project: ProjectRecord = { id: crypto.randomUUID(), name: name.trim(), description: description.trim(), status: 'active', progress: 0, subtasks: [], taskId: response.task.id, queueStatus: response.task.status };
+			await persist([project, ...projects]);
+			setName('');
+			setDescription('');
+		} finally {
+			setCreating(false);
+		}
+	};
+
+	return <main className="h-full overflow-y-auto bg-[#f7f7f8] px-5 py-6 lg:px-8"><div className="mx-auto max-w-6xl">
+		<header className="flex flex-wrap items-end justify-between gap-4"><div><p className="m-0 text-[10px] font-bold uppercase tracking-[.2em] text-neutral-400">Active work</p><h1 className="m-0 mt-1 text-2xl font-semibold">Projects</h1><p className="m-0 mt-2 text-sm text-neutral-500">Outcomes Verra is responsible for delivering.</p></div><span className="rounded-full bg-white px-3 py-1.5 text-[10px] font-semibold text-neutral-500">{liveTasks.length} active tasks</span></header>
+		<section className="mt-7 rounded-3xl bg-white p-5"><div className="grid gap-3 md:grid-cols-[14rem_1fr_auto]"><input value={name} onChange={(event) => setName(event.target.value)} placeholder="Project name" className="rounded-xl bg-neutral-100 px-3 py-3 text-xs outline-none" /><input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What does done look like?" className="rounded-xl bg-neutral-100 px-3 py-3 text-xs outline-none" /><button disabled={!name.trim() || creating} onClick={() => void add()} className="rounded-xl bg-neutral-950 px-4 py-3 text-xs font-semibold text-white disabled:opacity-30">{creating ? 'Creating…' : 'Create project'}</button></div></section>
+		<section className="mt-6 overflow-hidden rounded-3xl bg-white"><div className="grid grid-cols-[minmax(0,1fr)_8rem_7rem] border-b border-neutral-100 px-5 py-3 text-[9px] font-semibold uppercase tracking-[.14em] text-neutral-400"><span>Project</span><span>Status</span><span>Progress</span></div>{projects.map((project) => <article key={project.id} className="grid grid-cols-[minmax(0,1fr)_8rem_7rem] items-center border-b border-neutral-100 px-5 py-4 last:border-0"><div className="flex min-w-0 items-start gap-3"><HugeiconsIcon icon={FolderLibraryIcon} size={18} strokeWidth={1.7} className="mt-0.5 shrink-0 text-neutral-400" /><div className="min-w-0"><p className="m-0 truncate text-sm font-semibold">{project.name}</p><p className="m-0 mt-1 truncate text-xs text-neutral-500">{project.description || 'No outcome defined yet.'}</p></div></div><Status status={project.queueStatus || 'queued'} /><div><div className="h-1.5 overflow-hidden rounded-full bg-neutral-100"><div className="h-full rounded-full bg-neutral-950" style={{ width: `${Math.max(6, project.progress || 0)}%` }} /></div><p className="m-0 mt-1 text-[9px] text-neutral-400">{project.progress || 0}%</p></div></article>)}{projects.length === 0 && <div className="py-14 text-center"><HugeiconsIcon icon={Target01Icon} size={28} strokeWidth={1.5} className="mx-auto text-neutral-300" /><p className="m-0 mt-3 text-xs text-neutral-400">No projects yet.</p></div>}</section>
+		<section className="mt-6 rounded-3xl bg-neutral-950 p-5 text-white"><div className="flex items-center gap-3"><HugeiconsIcon icon={Activity01Icon} size={19} strokeWidth={1.7} className="text-neutral-400" /><div><h2 className="m-0 text-sm font-semibold">Verra’s queue</h2><p className="m-0 mt-1 text-xs text-neutral-400">Work currently moving across projects.</p></div></div><div className="mt-4 grid gap-2 md:grid-cols-2">{liveTasks.slice(0, 6).map((task) => <div key={task.id} className="rounded-xl bg-white/5 px-3 py-3"><p className="m-0 truncate text-xs font-semibold">{task.title}</p><p className="m-0 mt-1 text-[10px] capitalize text-neutral-400">{task.status.replaceAll('_', ' ')}</p></div>)}</div></section>
+	</div></main>;
 }
 
-export default function ProjectsView({ projects, onToggleSubtask, onAddProject }: ProjectsViewProps) {
-  const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id || '');
-  const [newProjectName, setNewProjectName] = useState('');
-  const [newProjectDesc, setNewProjectDesc] = useState('');
-  const [showAddForm, setShowAddForm] = useState(false);
-
-  const selectedProject = projects.find(p => p.id === selectedProjectId);
-
-  const handleAddProject = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newProjectName.trim()) return;
-    onAddProject(newProjectName, newProjectDesc);
-    setNewProjectName('');
-    setNewProjectDesc('');
-    setShowAddForm(false);
-  };
-
-  // Stats
-  const activeCount = projects.filter(p => p.status === 'active').length;
-  const completedCount = projects.filter(p => p.status === 'completed').length;
-  const totalSubtasks = projects.reduce((acc, p) => acc + p.subtasks.length, 0);
-  const completedSubtasks = projects.reduce(
-    (acc, p) => acc + p.subtasks.filter(t => t.status === 'completed').length, 
-    0
-  );
-  const overallProgress = totalSubtasks > 0 ? Math.round((completedSubtasks / totalSubtasks) * 100) : 0;
-
-  return (
-    <div className="flex-1 h-full overflow-y-auto bg-[#f8f9fc] p-6 space-y-6 select-none scrollbar-thin">
-      
-      {/* Top Welcome & Summary Cards */}
-      <div className="flex items-center justify-between border-b border-neutral-200/50 pb-5">
-        <div className="text-left">
-          <h1 className="text-xl font-display font-semibold text-neutral-900">Current Projects</h1>
-          <p className="text-xs text-neutral-500 font-sans mt-0.5">Let your AI CEO orchestrate computer actions and synchronize boards.</p>
-        </div>
-        <button 
-          onClick={() => setShowAddForm(!showAddForm)}
-          className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold font-mono transition-all duration-150 cursor-pointer shadow-md hover:shadow-lg hover:shadow-indigo-600/15"
-        >
-          <Plus className="w-4 h-4" />
-          <span>New Project</span>
-        </button>
-      </div>
-
-      {/* Add Project Form (Modal/Drawer look) */}
-      {showAddForm && (
-        <form onSubmit={handleAddProject} className="p-5 rounded-2xl border border-neutral-200 bg-white space-y-4 animate-slide-up text-left shadow-[0_12px_40px_rgba(0,0,0,0.03)]">
-          <div className="flex justify-between items-center">
-            <h3 className="text-xs font-mono font-bold text-neutral-800 uppercase tracking-wider">Propose New Project Directive</h3>
-            <button 
-              type="button" 
-              onClick={() => setShowAddForm(false)} 
-              className="text-neutral-400 hover:text-neutral-700 text-xs font-mono cursor-pointer"
-            >
-              Cancel
-            </button>
-          </div>
-          <div className="grid grid-cols-1 gap-4">
-            <div>
-              <label className="block text-[10px] font-mono text-neutral-450 mb-1.5 uppercase font-semibold">Project Title</label>
-              <input
-                type="text"
-                value={newProjectName}
-                onChange={(e) => setNewProjectName(e.target.value)}
-                placeholder="e.g., Automate Outbound SaaS Lead Gen"
-                className="w-full bg-neutral-50 border border-neutral-200 rounded-xl p-3 text-xs font-sans text-neutral-800 focus:outline-none focus:border-indigo-500/50 focus:bg-white"
-                required
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-mono text-neutral-450 mb-1.5 uppercase font-semibold">Objective / Instructions</label>
-              <textarea
-                value={newProjectDesc}
-                onChange={(e) => setNewProjectDesc(e.target.value)}
-                placeholder="Write specific steps that you want the AI CEO to fulfill..."
-                className="w-full bg-neutral-50 border border-neutral-200 rounded-xl p-3 text-xs font-sans text-neutral-800 focus:outline-none focus:border-indigo-500/50 focus:bg-white h-20 resize-none"
-                required
-              />
-            </div>
-          </div>
-          <button
-            type="submit"
-            className="w-full bg-indigo-600 hover:bg-indigo-500 text-white py-3 rounded-xl text-xs font-mono font-bold transition-all cursor-pointer shadow-md hover:shadow-lg hover:shadow-indigo-600/15"
-          >
-            Dispatch Project to AI CEO
-          </button>
-        </form>
-      )}
-
-      {/* Performance Bento Grid */}
-      <div className="grid grid-cols-3 gap-4">
-        {/* Total Projects */}
-        <div className="p-4 rounded-2xl text-left border border-neutral-200 bg-white relative overflow-hidden flex flex-col justify-between h-24 shadow-[0_8px_30px_rgb(0,0,0,0.01)]">
-          <div className="flex justify-between items-start">
-            <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider font-bold">Directives</span>
-            <Briefcase className="w-4 h-4 text-neutral-400" />
-          </div>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold text-neutral-850">{projects.length}</span>
-            <span className="text-[10px] text-neutral-400 font-mono">({activeCount} Active)</span>
-          </div>
-          <div className="absolute right-0 bottom-0 w-24 h-1 bg-gradient-to-r from-indigo-500/30 to-sky-500/30"></div>
-        </div>
-
-        {/* Sync / Task Status */}
-        <div className="p-4 rounded-2xl text-left border border-neutral-200 bg-white relative overflow-hidden flex flex-col justify-between h-24 shadow-[0_8px_30px_rgb(0,0,0,0.01)]">
-          <div className="flex justify-between items-start">
-            <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider font-bold">Fulfillment Rate</span>
-            <TrendingUp className="w-4 h-4 text-indigo-500" />
-          </div>
-          <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-2xl font-bold text-neutral-850">{overallProgress}%</span>
-            <span className="text-[10px] text-neutral-400 font-mono">{completedSubtasks}/{totalSubtasks} tasks</span>
-          </div>
-          <div className="absolute right-0 bottom-0 w-24 h-1 bg-gradient-to-r from-indigo-500/30 to-purple-500/30"></div>
-        </div>
-
-        {/* AI Agent Status */}
-        <div className="p-4 rounded-2xl text-left border border-neutral-200 bg-white relative overflow-hidden flex flex-col justify-between h-24 shadow-[0_8px_30px_rgb(0,0,0,0.01)]">
-          <div className="flex justify-between items-start">
-            <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider font-bold">Agent Bridge</span>
-            <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-          </div>
-          <div className="flex items-baseline gap-1 mt-1">
-            <span className="text-sm font-bold text-indigo-600 font-mono uppercase tracking-wider">ACTIVE DEPLOY</span>
-          </div>
-          <p className="text-[9px] text-neutral-400 font-mono">Synced across Mac & Phone</p>
-          <div className="absolute right-0 bottom-0 w-24 h-1 bg-gradient-to-r from-emerald-500/30 to-indigo-500/30"></div>
-        </div>
-      </div>
-
-      {/* Main Column Split: Projects Navigation List vs. Subtask Checklist */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 text-left">
-        {/* Projects List on the Left Side of Section */}
-        <div className="lg:col-span-5 space-y-3">
-          <span className="text-[10px] font-mono font-bold tracking-wider text-neutral-400 uppercase block">Active Pipelines</span>
-          
-          <div className="space-y-2.5">
-            {projects.map((project) => {
-              const completedTasks = project.subtasks.filter(t => t.status === 'completed').length;
-              const isSelected = project.id === selectedProjectId;
-              return (
-                <div
-                  key={project.id}
-                  id={`project-card-${project.id}`}
-                  onClick={() => setSelectedProjectId(project.id)}
-                  className={`p-4 rounded-2xl border transition-all duration-200 cursor-pointer text-left relative ${
-                    isSelected 
-                      ? 'bg-white border-neutral-300 shadow-[0_10px_30px_rgba(0,0,0,0.02)]' 
-                      : 'bg-white/80 border-neutral-200/60 hover:border-neutral-300 hover:bg-white'
-                  }`}
-                >
-                  <div className="flex justify-between items-start gap-2">
-                    <h3 className={`text-xs font-semibold ${isSelected ? 'text-neutral-800' : 'text-neutral-700'}`}>
-                      {project.name}
-                    </h3>
-                    <span className={`text-[9px] font-mono px-2 py-0.5 rounded-lg uppercase tracking-wider font-medium ${
-                      project.status === 'completed'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/50'
-                        : 'bg-indigo-50 text-indigo-700 border border-indigo-100'
-                    }`}>
-                      {project.status}
-                    </span>
-                  </div>
-
-                  <p className="text-[11px] text-neutral-550 leading-relaxed mt-1.5 line-clamp-2">
-                    {project.description}
-                  </p>
-
-                  <div className="mt-4 space-y-1">
-                    <div className="flex justify-between items-center text-[10px] font-mono text-neutral-400">
-                      <span>Completed ({completedTasks}/{project.subtasks.length})</span>
-                      <span className="font-semibold text-neutral-550">{project.progress}%</span>
-                    </div>
-                    {/* Minimal progress bar */}
-                    <div className="h-1.5 w-full bg-neutral-100 rounded-full overflow-hidden">
-                      <div 
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          project.status === 'completed' 
-                            ? 'bg-emerald-500' 
-                            : 'bg-gradient-to-r from-indigo-500 to-indigo-600'
-                        }`}
-                        style={{ width: `${project.progress}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Task checklist details on the Right Side of Section */}
-        <div className="lg:col-span-7">
-          <div className="p-5 rounded-2xl border border-neutral-200 bg-white space-y-4 shadow-[0_8px_30px_rgb(0,0,0,0.01)]">
-            {selectedProject ? (
-              <>
-                <div className="border-b border-neutral-200 pb-3 flex justify-between items-start">
-                  <div>
-                    <span className="text-[9px] font-mono text-neutral-400 uppercase tracking-wider font-bold">Directive Details</span>
-                    <h2 className="text-sm font-semibold text-neutral-850 mt-1">{selectedProject.name}</h2>
-                    <p className="text-[11px] text-neutral-500 leading-relaxed mt-1.5">{selectedProject.description}</p>
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <span className="text-[10px] font-mono font-bold tracking-wider text-neutral-400 uppercase block">
-                    Execution Checklist
-                  </span>
-
-                  <div className="space-y-2">
-                    {selectedProject.subtasks.map((task) => {
-                      const isCompleted = task.status === 'completed';
-                      const isAgent = task.assignedTo === 'verrazano';
-                      return (
-                        <div
-                          key={task.id}
-                          id={`task-row-${task.id}`}
-                          onClick={() => onToggleSubtask(selectedProject.id, task.id)}
-                          className={`flex items-center justify-between p-3.5 rounded-xl border transition-all duration-150 cursor-pointer ${
-                            isCompleted 
-                              ? 'bg-emerald-50/40 border-emerald-200/50 text-neutral-500' 
-                              : 'bg-white border-neutral-200 text-neutral-700 hover:border-neutral-300'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <button className="text-neutral-400 hover:text-neutral-600 transition-colors">
-                              {isCompleted ? (
-                                <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
-                              ) : (
-                                <div className="w-4 h-4 border border-neutral-300 rounded shrink-0 bg-white"></div>
-                              )}
-                            </button>
-                            <div className="text-left">
-                              <span className={`text-xs ${isCompleted ? 'line-through text-neutral-400' : 'text-neutral-800'}`}>
-                                {task.title}
-                              </span>
-                              {task.completedAt && (
-                                <span className="block text-[9px] font-mono text-neutral-400 mt-0.5 font-medium">
-                                  Done: {task.completedAt}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <span className={`text-[9px] font-mono flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg font-medium ${
-                            isAgent 
-                              ? 'bg-indigo-50 text-indigo-700 border border-indigo-100' 
-                              : 'bg-amber-50 text-amber-700 border border-amber-200'
-                          }`}>
-                            {isAgent ? <Cpu className="w-2.5 h-2.5" /> : <User className="w-2.5 h-2.5" />}
-                            <span>{isAgent ? 'aiceo' : 'User Approval'}</span>
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="h-60 flex flex-col items-center justify-center text-center">
-                <Layers className="w-12 h-12 text-neutral-300 stroke-1 mb-2" />
-                <p className="text-[11px] font-mono text-neutral-400">Select an active project pipeline to view subtask trees</p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+function syncProjects(projects: ProjectRecord[], tasks: DashboardTask[]) {
+	return projects.map((project) => {
+		const task = tasks.find((item) => item.id === project.taskId);
+		if (!task) return project;
+		return { ...project, queueStatus: task.status, progress: task.status === 'completed' ? 100 : project.progress };
+	});
+}
+function Status({ status }: { status: string }) {
+	const style = status === 'completed' ? 'bg-emerald-50 text-emerald-700' : status === 'running' ? 'bg-blue-50 text-blue-700' : 'bg-neutral-100 text-neutral-500';
+	return <span className={`w-fit rounded-full px-2.5 py-1 text-[9px] font-semibold capitalize ${style}`}>{status.replaceAll('_', ' ')}</span>;
 }

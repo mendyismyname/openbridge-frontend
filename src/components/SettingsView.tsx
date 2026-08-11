@@ -1,99 +1,86 @@
-import React from 'react';
-import { Settings, Shield, Key, AlertTriangle, Trash2, Smartphone, Check, User } from 'lucide-react';
+//B"H
+//Boruch Hashem
+//Blessed is He
+
+import { ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { saveSection } from '../api/dashboardClient';
+import { useDashboard } from '../hooks/useDashboard';
+import { ProfileForm, SecuritySettings, WorkspaceSettings } from './settings/SettingsForms';
 
 interface SettingsViewProps {
-  onReset: () => void;
+	onReset: () => void;
 }
 
+type SettingsSection = 'profile' | 'workspace' | 'security';
+
+const sections = [
+	{ id: 'profile' as const, label: 'Profile', copy: 'Identity and defaults', icon: UserRound },
+	{ id: 'workspace' as const, label: 'Workspace', copy: 'Behavior and preferences', icon: SlidersHorizontal },
+	{ id: 'security' as const, label: 'Security', copy: 'Keys and reset controls', icon: ShieldCheck }
+];
+
+/**
+ * Settings keeps the recovered functional forms while returning to light UI.
+ * The Awtsmoos renews every preference; Awtsmoos.com keeps it softly rounded.
+ */
 export default function SettingsView({ onReset }: SettingsViewProps) {
-  const [successMsg, setSuccessMsg] = React.useState(false);
+	const { data, connected, refresh } = useDashboard();
+	const [section, setSection] = useState<SettingsSection>('profile');
+	const [profile, setProfile] = useState<Record<string, unknown>>({});
+	const [settings, setSettings] = useState<Record<string, unknown>>({});
+	const [status, setStatus] = useState('');
 
-  const handleReset = () => {
-    if (confirm('Are you sure you want to reset the aiceo simulator state to factory defaults? This clears custom projects and action logs.')) {
-      onReset();
-      setSuccessMsg(true);
-      setTimeout(() => setSuccessMsg(false), 2000);
-    }
-  };
+	useEffect(() => {
+		setProfile(data?.profile || {});
+		setSettings(data?.settings || {});
+	}, [data]);
 
-  return (
-    <div className="flex-1 h-full overflow-y-auto bg-[#f8f9fc] p-6 space-y-6 select-none scrollbar-thin text-left">
-      {/* Header */}
-      <div className="border-b border-neutral-200/50 pb-5">
-        <h1 className="text-xl font-display font-semibold text-neutral-900">Settings & Profile</h1>
-        <p className="text-xs text-neutral-500 font-sans mt-0.5">Manage developer profiles, secure encryption headers, and synchronize synced modules.</p>
-      </div>
+	const save = async () => {
+		try {
+			await Promise.all([saveSection('profile', profile), saveSection('settings', settings)]);
+			await refresh();
+			setStatus('Settings saved.');
+		} catch (cause) {
+			setStatus(cause instanceof Error ? cause.message : 'Could not save settings.');
+		}
+	};
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {/* User Profile */}
-        <div className="p-5 rounded-2xl border border-neutral-200 bg-white space-y-4 shadow-[0_8px_30px_rgb(0,0,0,0.012)]">
-          <div className="flex items-center gap-3 border-b border-neutral-100 pb-3">
-            <div className="w-10 h-10 rounded-full bg-neutral-50 border border-neutral-200 flex items-center justify-center text-neutral-500 shadow-sm">
-              <User className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-xs font-semibold text-neutral-800">seldo6@gmail.com</h3>
-              <p className="text-[10px] text-indigo-600 font-mono font-bold uppercase tracking-wider mt-0.5">Subscription: ChatGPT Pro Enterprise</p>
-            </div>
-          </div>
+	const selected = sections.find((item) => item.id === section) || sections[0];
 
-          <div className="space-y-3 text-xs">
-            <div className="flex justify-between items-center text-neutral-650">
-              <span className="text-neutral-400 font-mono uppercase text-[9px] font-bold">Session Cryptography</span>
-              <span className="font-mono text-[11px] text-neutral-800 font-semibold">X25519-Curve25519</span>
-            </div>
-            <div className="flex justify-between items-center text-neutral-650">
-              <span className="text-neutral-400 font-mono uppercase text-[9px] font-bold">Connected Tunnel</span>
-              <span className="font-mono text-[11px] text-emerald-600 font-bold">Tunnel-aiceo-active</span>
-            </div>
-          </div>
-        </div>
+	return (
+		<main className="h-full min-h-0 bg-[#eef0f3] p-3 text-neutral-900">
+			<div className="grid h-full min-h-0 overflow-hidden rounded-[2rem] bg-white shadow-[0_24px_80px_rgba(15,23,42,.09)] lg:grid-cols-[16rem_minmax(0,1fr)]">
+				<aside className="bg-[#f3f4f6] p-4">
+					<div className="rounded-2xl bg-white p-4 shadow-sm">
+						<div className="flex items-center justify-between"><div><p className="m-0 text-[9px] font-semibold uppercase tracking-[.16em] text-neutral-400">Preferences</p><h1 className="m-0 mt-2 text-sm font-semibold">Settings</h1></div><span className={`h-2.5 w-2.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-amber-400'}`} /></div>
+						<p className="m-0 mt-3 text-[9px] leading-4 text-neutral-400">Manage the profile and workspace data carried by OpenBridge.</p>
+					</div>
+					<nav className="mt-4 space-y-2">
+						{sections.map((item) => (
+							<button key={item.id} onClick={() => setSection(item.id)} className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition ${section === item.id ? 'bg-neutral-900 text-white shadow-lg' : 'text-neutral-500 hover:bg-white hover:text-neutral-900'}`}>
+								<span className={`flex h-9 w-9 items-center justify-center rounded-xl ${section === item.id ? 'bg-white/10' : 'bg-white'}`}><item.icon className="h-4 w-4" /></span>
+								<span><span className="block text-[11px] font-semibold">{item.label}</span><span className={`mt-1 block text-[8px] ${section === item.id ? 'text-white/40' : 'text-neutral-400'}`}>{item.copy}</span></span>
+							</button>
+						))}
+					</nav>
+				</aside>
 
-        {/* Security & Cryptography Key Info */}
-        <div className="p-5 rounded-2xl border border-neutral-200 bg-white space-y-4 shadow-[0_8px_30px_rgb(0,0,0,0.012)]">
-          <div className="flex items-center gap-2">
-            <Shield className="w-4 h-4 text-emerald-600" />
-            <h3 className="text-xs font-mono font-bold text-neutral-800 uppercase tracking-wider">Device Keys & Sec</h3>
-          </div>
-
-          <p className="text-[11px] text-neutral-500 leading-relaxed font-sans font-light">
-            Every transaction is encrypted locally using AES-256 in your Mac bridge before being synced. No third-party servers ever read your raw files or personal WhatsApp credentials.
-          </p>
-
-          <div className="flex items-center gap-1.5 p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 text-[10px] font-mono text-neutral-550 font-medium">
-            <Key className="w-3.5 h-3.5 text-neutral-450" />
-            <span>Fingerprint: <code className="text-neutral-800 font-bold">SHA256:8af192...</code></span>
-          </div>
-        </div>
-
-        {/* Reset State Box */}
-        <div className="p-5 rounded-2xl border border-rose-200 bg-rose-50/50 space-y-3 md:col-span-2">
-          <div className="flex items-center gap-2 text-rose-700">
-            <AlertTriangle className="w-4 h-4" />
-            <h3 className="text-xs font-mono font-bold uppercase tracking-wider">Developer Diagnostics Area</h3>
-          </div>
-
-          <p className="text-[11px] text-neutral-650 leading-relaxed font-sans font-light">
-            Need to restart the workspace and re-populate the simulated ChatGPT thread, custom projects, and computer action timelines back to default? Trigger a factory reset below.
-          </p>
-
-          <div className="flex items-center gap-3 pt-1">
-            <button
-              onClick={handleReset}
-              className="px-4 py-2.5 rounded-xl border border-rose-200 hover:border-rose-350 hover:bg-rose-100/50 text-rose-700 font-mono transition-all text-xs font-bold cursor-pointer flex items-center gap-1.5 shadow-sm bg-white"
-            >
-              <Trash2 className="w-4 h-4" />
-              <span>Reset Simulator State</span>
-            </button>
-            {successMsg && (
-              <span className="text-xs text-emerald-600 font-mono flex items-center gap-1 animate-fade-in font-bold">
-                <Check className="w-4 h-4" />
-                <span>Simulated state restored!</span>
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+				<section className="min-h-0 overflow-y-auto bg-[#fafafa]">
+					<header className="flex min-h-16 items-center justify-between gap-4 bg-white px-5 py-4 sm:px-8">
+						<div><h2 className="m-0 text-sm font-semibold">{selected.label}</h2><p className="m-0 mt-1 text-[9px] text-neutral-400">{connected ? 'OpenBridge live' : 'Connecting to OpenBridge'}</p></div>
+						<button onClick={() => void save()} className="rounded-xl bg-neutral-900 px-4 py-2.5 text-[10px] font-semibold text-white shadow-sm">Save changes</button>
+					</header>
+					<div className="mx-auto max-w-4xl p-5 sm:p-8">
+						<div className="rounded-[1.75rem] bg-white p-5 shadow-[0_18px_55px_rgba(15,23,42,.06)] sm:p-7">
+							{section === 'profile' && <ProfileForm value={profile} onChange={setProfile} />}
+							{section === 'workspace' && <WorkspaceSettings value={settings} onChange={setSettings} />}
+							{section === 'security' && <SecuritySettings onReset={onReset} />}
+						</div>
+						<p className="m-0 mt-4 px-2 text-[9px] text-neutral-400">{status || 'Review changes before saving.'}</p>
+					</div>
+				</section>
+			</div>
+		</main>
+	);
 }

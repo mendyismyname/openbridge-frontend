@@ -1,242 +1,94 @@
-import React, { useState } from 'react';
-import { 
-  Terminal, 
-  Copy, 
-  Check, 
-  HelpCircle, 
-  Layers, 
-  Download, 
-  Monitor, 
-  ShieldAlert,
-  Compass
-} from 'lucide-react';
+//B"H
+//Boruch Hashem
+//Blessed is He
 
+import { Cable, Download, FolderOpen, Monitor, Wrench } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useDashboard } from '../hooks/useDashboard';
+import OpenBridgeConnections from './openbridge/OpenBridgeConnections';
+import OpenBridgeInstallPanel from './openbridge/OpenBridgeInstallPanel';
+import OpenBridgeQuickStart from './openbridge/OpenBridgeQuickStart';
+import OpenBridgeRoots from './openbridge/OpenBridgeRoots';
+import OpenBridgeTools, { type ToolSection } from './openbridge/OpenBridgeTools';
+
+type OpenBridgeSection = 'overview' | 'roots' | 'connections' | 'tools' | 'install';
+
+const sections = [
+	{ id: 'overview' as const, label: 'Overview', copy: 'Bridge status and next steps', icon: Cable },
+	{ id: 'roots' as const, label: 'Workspaces', copy: 'Folders and permissions', icon: FolderOpen },
+	{ id: 'connections' as const, label: 'Computers', copy: 'Connected local devices', icon: Monitor },
+	{ id: 'tools' as const, label: 'Tools', copy: 'Capabilities and previews', icon: Wrench },
+	{ id: 'install' as const, label: 'Install', copy: 'Agent and setup commands', icon: Download }
+];
+
+/**
+ * OpenBridge keeps all recovered roots, tools, and connection surfaces while
+ * returning to a light rounded shell. The Awtsmoos renews every safe boundary.
+ */
 export default function SetupInstructionsView() {
-  const [activeTab, setActiveTab] = useState<'terminal' | 'mac-app' | 'chatgpt'>('terminal');
-  const [customToken, setCustomToken] = useState('ac_7fb3d106ef39a');
-  const [copied, setCopied] = useState(false);
+	const { connected } = useDashboard();
+	const [section, setSection] = useState<OpenBridgeSection>('overview');
+	const [toolSection, setToolSection] = useState<ToolSection>('capabilities');
 
-  // Curl command dynamically prefilled with their customToken
-  const curlCommand = `curl -fsSL https://install.verrazano.ai/bridge.sh | env VERRAZANO_TOKEN="${customToken}" bash`;
+	useEffect(() => {
+		const openSection = (event: Event) => {
+			const detail = (event as CustomEvent<{ section?: OpenBridgeSection; toolSection?: ToolSection }>).detail;
+			if (detail?.section) {
+				setSection(detail.section);
+			}
+			if (detail?.toolSection) {
+				setToolSection(detail.toolSection);
+			}
+		};
+		window.addEventListener('openbridge:section', openSection);
+		return () => window.removeEventListener('openbridge:section', openSection);
+	}, []);
 
-  const copyToClipboard = () => {
-    navigator.clipboard.writeText(curlCommand);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+	const navigate = (tab: string) => {
+		window.dispatchEvent(new CustomEvent('openbridge:navigate', { detail: { tab } }));
+	};
+	const openVerra = () => {
+		window.dispatchEvent(new CustomEvent('openbridge:open-verra'));
+	};
+	const selected = sections.find((item) => item.id === section) || sections[0];
 
-  return (
-    <div className="flex-1 h-full overflow-y-auto bg-[#f5f6f9] bg-[radial-gradient(#e2e8f0_1px,transparent_1px)] [background-size:20px_20px] p-6 lg:p-8 space-y-8 select-none scrollbar-thin text-left relative">
-      {/* Header */}
-      <div className="border-b border-neutral-200/50 pb-5">
-        <h1 className="text-xl font-display font-semibold text-neutral-900">Agent Setup & Permissions</h1>
-        <p className="text-xs text-neutral-500 font-sans mt-0.5">Initialize computer control permissions to link ChatGPT and your physical workstation.</p>
-      </div>
+	return (
+		<main className="h-full min-h-0 bg-[#eef0f3] p-3 text-neutral-900">
+			<div className="grid h-full min-h-0 overflow-hidden rounded-[2rem] bg-white shadow-[0_24px_80px_rgba(15,23,42,.09)] lg:grid-cols-[16rem_minmax(0,1fr)]">
+				<aside className="bg-[#f3f4f6] p-4">
+					<div className="rounded-2xl bg-white p-4 shadow-sm">
+						<div className="flex items-center justify-between">
+							<div><p className="m-0 text-[9px] font-semibold uppercase tracking-[.16em] text-neutral-400">Local access</p><h1 className="m-0 mt-2 text-sm font-semibold">OpenBridge</h1></div>
+							<span className={`h-2.5 w-2.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-amber-400'}`} />
+						</div>
+						<p className="m-0 mt-3 text-[9px] leading-4 text-neutral-400">Selected folders and capabilities stay visible and reversible.</p>
+					</div>
+					<nav className="mt-4 space-y-2">
+						{sections.map((item) => (
+							<button key={item.id} onClick={() => setSection(item.id)} className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left transition ${section === item.id ? 'bg-neutral-900 text-white shadow-lg' : 'text-neutral-500 hover:bg-white hover:text-neutral-900'}`}>
+								<span className={`flex h-9 w-9 items-center justify-center rounded-xl ${section === item.id ? 'bg-white/10' : 'bg-white'}`}><item.icon className="h-4 w-4" /></span>
+								<span><span className="block text-[11px] font-semibold">{item.label}</span><span className={`mt-1 block text-[8px] ${section === item.id ? 'text-white/40' : 'text-neutral-400'}`}>{item.copy}</span></span>
+							</button>
+						))}
+					</nav>
+				</aside>
 
-      {/* Main Option Tabs */}
-      <div className="flex border border-neutral-200/60 gap-1 p-1 bg-neutral-200/50 backdrop-blur-xs rounded-xl max-w-md relative z-10">
-        <button
-          onClick={() => setActiveTab('terminal')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-            activeTab === 'terminal' 
-              ? 'bg-white text-neutral-950 shadow-sm border border-neutral-200/50' 
-              : 'text-neutral-450 hover:text-neutral-700'
-          }`}
-        >
-          <Terminal className="w-3.5 h-3.5" />
-          <span>Terminal Bridge</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('mac-app')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-            activeTab === 'mac-app' 
-              ? 'bg-white text-neutral-950 shadow-sm border border-neutral-200/50' 
-              : 'text-neutral-450 hover:text-neutral-700'
-          }`}
-        >
-          <Monitor className="w-3.5 h-3.5" />
-          <span>macOS App</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('chatgpt')}
-          className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-mono font-bold transition-all cursor-pointer ${
-            activeTab === 'chatgpt' 
-              ? 'bg-white text-neutral-950 shadow-sm border border-neutral-200/50' 
-              : 'text-neutral-450 hover:text-neutral-700'
-          }`}
-        >
-          <Compass className="w-3.5 h-3.5" />
-          <span>ChatGPT Plugin</span>
-        </button>
-      </div>
-
-      {/* Tab Contents */}
-      <div className="space-y-6 animate-fade-in relative z-10">
-        {/* TERMINAL TAB */}
-        {activeTab === 'terminal' && (
-          <div className="space-y-6">
-            <div className="p-6 rounded-[24px] border border-neutral-200/80 bg-white/95 backdrop-blur-md space-y-5 shadow-[0_8px_30px_rgb(0,0,0,0.012)] hover:shadow-[0_12px_40px_rgb(0,0,0,0.018)] transition-all">
-              <div className="space-y-1.5">
-                <span className="text-[9px] bg-neutral-100 border border-neutral-200 text-neutral-800 px-2.5 py-0.5 rounded-lg font-mono uppercase font-bold inline-block">Recommended for Engineers</span>
-                <h2 className="text-sm font-semibold text-neutral-850 mt-1">Deploy Computer Agent Bridge via Terminal</h2>
-                <p className="text-[11px] text-neutral-500 leading-relaxed font-sans font-light">
-                  The verrazano background bridge is an ultra-lightweight Node.js process that polls verified commands from your synchronized ChatGPT thread, executing them via secure SSH tunnels on your local macOS.
-                </p>
-              </div>
-
-              {/* Token Prefiller */}
-              <div className="space-y-1.5 max-w-sm">
-                <label className="block text-[10px] font-mono text-neutral-400 uppercase font-bold">Your Secure Agent Token</label>
-                <input
-                  type="text"
-                  value={customToken}
-                  onChange={(e) => setCustomToken(e.target.value)}
-                  placeholder="Insert secure tunnel token..."
-                  className="w-full bg-neutral-50/50 border border-neutral-200 rounded-xl p-3 text-xs font-mono text-neutral-800 focus:outline-none focus:border-black focus:bg-white"
-                />
-                <p className="text-[9px] font-mono text-neutral-450">Injects custom credential headers into your curl executable.</p>
-              </div>
-
-              {/* Terminal Simulator Box */}
-              <div className="space-y-1.5">
-                <label className="block text-[10px] font-mono text-neutral-400 uppercase font-bold">Copy & Execute command</label>
-                <div className="rounded-xl border border-neutral-200 bg-neutral-50 overflow-hidden shadow-sm">
-                  <div className="bg-neutral-100 border-b border-neutral-200 px-3.5 py-2 flex items-center justify-between text-neutral-500">
-                    <span className="text-[10px] font-mono font-medium">zsh — local session</span>
-                    <button 
-                      onClick={copyToClipboard}
-                      className="flex items-center gap-1.5 text-[10px] text-neutral-550 hover:text-neutral-800 transition-colors cursor-pointer font-semibold"
-                    >
-                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copied ? 'Copied' : 'Copy'}</span>
-                    </button>
-                  </div>
-                  <div className="p-4 font-mono text-xs text-neutral-700 overflow-x-auto leading-relaxed select-all">
-                    <span className="text-neutral-400 mr-2 font-bold">$</span>
-                    <span className="text-emerald-700 font-bold">{curlCommand}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Prerequisites */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="p-5 rounded-[20px] border border-neutral-200 bg-white/90 backdrop-blur-md space-y-3 shadow-[0_8px_30px_rgb(0,0,0,0.01)] hover:shadow-md transition-all">
-                <h4 className="text-xs font-semibold text-neutral-800 font-mono uppercase tracking-wider">System Requirements</h4>
-                <ul className="text-xs text-neutral-500 space-y-2 font-sans leading-relaxed font-light">
-                  <li className="flex items-center gap-2">• <span>macOS Sonoma 14.0 or greater</span></li>
-                  <li className="flex items-center gap-2">• <span>Node.js runtime environment (v18.0+)</span></li>
-                  <li className="flex items-center gap-2">• <span>Admin level Terminal sudo permissions</span></li>
-                </ul>
-              </div>
-
-              <div className="p-5 rounded-[20px] border border-neutral-200 bg-white/90 backdrop-blur-md space-y-3 shadow-[0_8px_30px_rgb(0,0,0,0.01)] hover:shadow-md transition-all">
-                <h4 className="text-xs font-semibold text-neutral-800 font-mono uppercase tracking-wider">Security Hardening</h4>
-                <ul className="text-xs text-neutral-500 space-y-2 font-sans leading-relaxed font-light">
-                  <li className="flex items-center gap-2">• <span>Local sandboxing isolates execution processes</span></li>
-                  <li className="flex items-center gap-2">• <span>Prompt-level approvals required for financial costs</span></li>
-                  <li className="flex items-center gap-2">• <span>Full action logs mirrored instantly to cloud</span></li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* MAC OS APP TAB */}
-        {activeTab === 'mac-app' && (
-          <div className="space-y-6">
-            <div className="p-6 rounded-[24px] border border-neutral-200/80 bg-white/95 backdrop-blur-md space-y-5 shadow-[0_8px_30px_rgb(0,0,0,0.012)] hover:shadow-[0_12px_40px_rgb(0,0,0,0.018)] transition-all">
-              <div className="space-y-1.5">
-                <span className="text-[9px] bg-neutral-100 border border-neutral-200 text-neutral-800 px-2.5 py-0.5 rounded-lg font-mono uppercase font-bold inline-block">Simple / No Code Install</span>
-                <h2 className="text-sm font-semibold text-neutral-850 mt-1">Deploy verrazano macOS Desktop App</h2>
-                <p className="text-[11px] text-neutral-500 leading-relaxed font-sans font-light">
-                  Prefer a clean desktop tray app instead of running terminal commands? Download the official macOS dmg. It packages Node.js runtimes internally and has an elegant GUI configuration pane.
-                </p>
-              </div>
-
-              <button className="flex items-center gap-2 px-4 py-3 rounded-xl bg-black hover:bg-neutral-800 text-white text-xs font-bold font-mono transition-all cursor-pointer shadow-md">
-                <Download className="w-4 h-4" />
-                <span>Download verrazano_desktop_v1.2.dmg</span>
-              </button>
-
-              {/* macOS Security Settings Instruction visualizer */}
-              <div className="mt-4 pt-4 border-t border-neutral-200 space-y-3">
-                <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider block font-bold">Required macOS System Permissions</span>
-                
-                <div className="bg-neutral-50/50 rounded-xl border border-neutral-200/80 p-4 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-neutral-800 border-b border-neutral-200 pb-2">
-                    <ShieldAlert className="w-4 h-4 text-amber-500" />
-                    <span>System Settings &gt; Privacy & Security</span>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                    {/* Accessibility Permission */}
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-neutral-200/85 text-xs shadow-sm">
-                      <div className="text-left pr-2">
-                        <p className="font-semibold text-neutral-800">Accessibility (System Controls)</p>
-                        <p className="text-[10px] text-neutral-450 mt-0.5">Allows the verrazano app to simulate key strokes and clicks.</p>
-                      </div>
-                      <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200/50 px-2.5 py-1 rounded-lg font-mono font-bold shrink-0 self-center">Enabled</span>
-                    </div>
-
-                    {/* Automation Permission */}
-                    <div className="flex items-center justify-between p-3.5 rounded-xl bg-white border border-neutral-200/85 text-xs shadow-sm">
-                      <div className="text-left pr-2">
-                        <p className="font-semibold text-neutral-800">Automation (App control)</p>
-                        <p className="text-[10px] text-neutral-450 mt-0.5">Allows verrazano to send AppleScript syntax into Chrome, Notion or Spotify.</p>
-                      </div>
-                      <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200/50 px-2.5 py-1 rounded-lg font-mono font-bold shrink-0 self-center">Enabled</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* CHAT GPT TAB */}
-        {activeTab === 'chatgpt' && (
-          <div className="p-6 rounded-[24px] border border-neutral-200/80 bg-white/95 backdrop-blur-md space-y-5 shadow-[0_8px_30px_rgb(0,0,0,0.012)] hover:shadow-[0_12px_40px_rgb(0,0,0,0.018)] transition-all">
-            <div className="space-y-1.5">
-              <span className="text-[9px] bg-neutral-100 border border-neutral-200 text-neutral-800 px-2.5 py-0.5 rounded-lg font-mono uppercase font-bold inline-block">Sync ChatGPT thread</span>
-              <h2 className="text-sm font-semibold text-neutral-850 mt-1">Install the Verra Plugin on ChatGPT Pro</h2>
-              <p className="text-[11px] text-neutral-500 leading-relaxed font-sans font-light">
-                To instruct your computer agent straight from your OpenAI Chat interface (saving on dedicated cost structures), deploy our custom GPT.
-              </p>
-            </div>
-
-            <div className="space-y-3 bg-neutral-50/50 p-5 rounded-xl border border-neutral-200/80">
-              <span className="text-[10px] font-mono text-neutral-400 uppercase tracking-wider block font-bold">Step-by-Step GPT Store Setup</span>
-              
-              <div className="space-y-3 text-xs text-neutral-600 leading-relaxed font-sans font-light text-left">
-                <div className="flex gap-3">
-                  <span className="text-neutral-400 font-mono font-bold">1.</span>
-                  <p>Log in to your <strong>ChatGPT Plus/Pro</strong> account on openai.com.</p>
-                </div>
-                <div className="flex gap-3 border-t border-neutral-150 pt-2.5">
-                  <span className="text-neutral-400 font-mono font-bold">2.</span>
-                  <p>Navigate to the <strong>GPT Store</strong> in the left sidebar, and search for <strong>Verra</strong>.</p>
-                </div>
-                <div className="flex gap-3 border-t border-neutral-150 pt-2.5">
-                  <span className="text-neutral-400 font-mono font-bold">3.</span>
-                  <div>
-                    <p>Click <strong>Connect Account</strong> inside the GPT welcome panel.</p>
-                    <p className="text-[10px] text-neutral-900 font-mono mt-1.5 font-bold">
-                      Paste Token: <code className="bg-white px-2.5 py-1 rounded border border-neutral-200 text-neutral-850">{customToken}</code>
-                    </p>
-                  </div>
-                </div>
-                <div className="flex gap-3 border-t border-neutral-150 pt-2.5">
-                  <span className="text-neutral-400 font-mono font-bold">4.</span>
-                  <p>Initiate your chat: <em className="text-neutral-800 font-medium">"Hey Verra, pull the SaaS repository and review my outstanding pull requests."</em></p>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
-  );
+				<section className="min-h-0 overflow-y-auto bg-[#fafafa]">
+					<header className="flex min-h-16 items-center justify-between gap-4 bg-white px-5 py-4 sm:px-8">
+						<div><h2 className="m-0 text-sm font-semibold">{selected.label}</h2><p className="m-0 mt-1 text-[9px] text-neutral-400">{connected ? 'Bridge connected' : 'Bridge not connected yet'}</p></div>
+						<button onClick={openVerra} className="rounded-xl bg-neutral-900 px-4 py-2.5 text-[10px] font-semibold text-white shadow-sm">Open Verra</button>
+					</header>
+					<div className="mx-auto max-w-5xl p-5 sm:p-8">
+						<div className="rounded-[1.75rem] bg-white p-5 shadow-[0_18px_55px_rgba(15,23,42,.06)] sm:p-7">
+							{section === 'overview' && <OpenBridgeQuickStart connected={connected} onInstall={() => setSection('install')} onWorkspaces={() => setSection('roots')} onOpenVerra={openVerra} />}
+							{section === 'roots' && <OpenBridgeRoots />}
+							{section === 'connections' && <OpenBridgeConnections />}
+							{section === 'install' && <OpenBridgeInstallPanel />}
+							{section === 'tools' && <OpenBridgeTools section={toolSection} onSelect={setToolSection} onNavigate={navigate} />}
+						</div>
+					</div>
+				</section>
+			</div>
+		</main>
+	);
 }
